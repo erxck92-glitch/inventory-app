@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>STOCKSCAN</title>
+<link rel="manifest" href="manifest.json"/>
+<meta name="theme-color" content="#1a1a18"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="STOCKSCAN"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#f5f5f0;min-height:100vh;display:flex;justify-content:center;padding:0}
+#app{width:100%;max-width:430px;background:#fff;min-height:100vh;display:flex;flex-direction:column}
+.screen{display:none;flex-direction:column;flex:1}
+.screen.on{display:flex}
+.hdr{padding:12px 16px;border-bottom:1px solid #e8e8e4;display:flex;justify-content:space-between;align-items:center}
+.logo{font-family:monospace;font-size:15px;font-weight:600;color:#1a1a18}
+.tabs{display:flex;border-bottom:1px solid #e8e8e4}
+.tab{flex:1;padding:9px 4px;font-size:12px;border:none;border-bottom:2px solid transparent;background:none;cursor:pointer;color:#888;transition:all .15s}
+.tab.on{font-weight:600}
+.tab[data-m="consulta"].on{border-bottom-color:#378add;color:#378add}
+.tab[data-m="conteo"].on{border-bottom-color:#ba7517;color:#ba7517}
+.tab[data-m="entrada"].on{border-bottom-color:#3b6d11;color:#3b6d11}
+.tab[data-m="salida"].on{border-bottom-color:#a32d2d;color:#a32d2d}
+.body{padding:14px;display:flex;flex-direction:column;gap:10px;flex:1}
+.row{display:flex;gap:8px;align-items:center}
+input{width:100%;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:14px;background:#fff;color:#1a1a18;outline:none}
+input:focus{border-color:#378add}
+button{padding:9px 14px;border:1px solid #ddd;border-radius:8px;background:#fff;cursor:pointer;font-size:13px;color:#1a1a18;transition:all .15s}
+button:hover{background:#f5f5f0}
+button:active{transform:scale(.98)}
+.pcard{background:#fff;border:1px solid #e8e8e4;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;animation:fi .2s ease}
+@keyframes fi{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.pname{font-size:15px;font-weight:600;line-height:1.35;color:#1a1a18}
+.pcode{font-size:11px;font-family:monospace;color:#aaa;margin-bottom:2px}
+.sgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.sc{background:#f5f5f0;border-radius:8px;padding:10px 12px}
+.sl{font-size:10px;font-weight:600;color:#aaa;letter-spacing:.05em;margin-bottom:4px}
+.sv{font-size:22px;font-weight:600;font-family:monospace;color:#1a1a18}
+.divbar{border-top:1px solid #e8e8e4;padding-top:10px;display:flex;flex-direction:column;gap:8px}
+.dlabel{font-size:13px;color:#555}
+.diffbox{padding:8px 12px;border-radius:8px;font-size:14px;font-family:monospace;font-weight:600;background:#f5f5f0;color:#888;transition:all .15s}
+.diffbox.ok{background:#eaf3de;color:#3b6d11}
+.diffbox.hi{background:#e6f1fb;color:#185fa5}
+.diffbox.lo{background:#fcebeb;color:#a32d2d}
+.toast{padding:9px 13px;border-radius:8px;font-size:13px;border:1px solid;display:none;font-weight:500}
+.toast.ok{background:#eaf3de;color:#3b6d11;border-color:#c0dd97}
+.toast.err{background:#fcebeb;color:#a32d2d;border-color:#f7c1c1}
+.spin{display:none;font-size:13px;color:#888}
+.cambox{position:relative;border-radius:12px;overflow:hidden;background:#000;min-height:170px;display:none}
+#vid{width:100%;display:block;max-height:200px;object-fit:cover}
+.frame{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:200px;height:60px;border:2px solid #378add;border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);pointer-events:none}
+.stopcam{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);font-size:12px;padding:4px 14px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);color:#fff}
+.badge{display:inline-block;font-size:10px;font-family:monospace;padding:2px 7px;border-radius:20px;font-weight:600;margin-left:6px}
+.badge-live{background:#eaf3de;color:#3b6d11}
+.badge-demo{background:#f5f5f0;color:#888}
+.hint{font-size:12px;color:#888;line-height:1.5}
+.cfg-label{font-size:13px;color:#555;margin-bottom:4px;display:block}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- CONFIG -->
+<div id="s-cfg" class="screen on">
+  <div style="padding:24px 18px;display:flex;flex-direction:column;gap:16px">
+    <div>
+      <p class="logo" style="font-size:20px;margin-bottom:6px">▣ STOCKSCAN</p>
+      <p class="hint">Sistema de conteo de inventario con Google Sheets. Conecta tu Apps Script o usa el modo demo.</p>
+    </div>
+    <div>
+      <label class="cfg-label">URL del Apps Script (Web App)</label>
+      <input id="urlin" placeholder="https://script.google.com/macros/s/..." style="font-family:monospace;font-size:12px"/>
+    </div>
+    <div>
+      <label class="cfg-label">Nombre de tu hoja</label>
+      <input id="sheetin" placeholder="inventario" value="inventario"/>
+    </div>
+    <div class="row">
+      <button id="btncon" style="flex:1;background:#1a1a18;color:#fff;border-color:#1a1a18">Conectar ↗</button>
+      <button id="btndemo" style="flex:1">Modo demo</button>
+    </div>
+    <p class="hint" style="border-top:1px solid #e8e8e4;padding-top:12px">
+      El Apps Script (.gs) ya está en el chat listo para copiar en tu Google Sheet.<br><br>
+      <strong>Pasos:</strong> Extensiones → Apps Script → pega el código → Implementar → Nueva implementación → Aplicación web → Cualquier persona → Copiar URL.
+    </p>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div id="s-main" class="screen">
+  <div class="hdr">
+    <span class="logo">▣ STOCKSCAN<span id="badge" class="badge badge-demo">demo</span></span>
+    <button id="btncfg2" style="font-size:12px;padding:5px 10px">⚙ Config</button>
+  </div>
+  <div class="tabs">
+    <button class="tab on" data-m="consulta">Consulta</button>
+    <button class="tab" data-m="conteo">Conteo</button>
+    <button class="tab" data-m="entrada">Entrada</button>
+    <button class="tab" data-m="salida">Salida</button>
+  </div>
+  <div class="body">
+    <div id="scanrow" class="row">
+      <input id="bcin" placeholder="Código del producto (ej: AC01)..." style="font-family:monospace;font-size:13px"/>
+      <button id="btncam" style="min-width:42px;font-size:16px" title="Cámara">⬡</button>
+    </div>
+    <div id="cambox" class="cambox">
+      <video id="vid" muted playsinline></video>
+      <div class="frame"></div>
+      <button id="btnstopcam" class="stopcam">Cancelar</button>
+    </div>
+    <div id="toast" class="toast"></div>
+    <div id="spin" class="spin">Buscando...</div>
+    <div id="ppanel"></div>
+  </div>
+</div>
+
+</div>
+<script>
+const DEMO={
+  'AC01':{codigo:'AC01',descripcion:'ABRIGO',stock:9,fisico:8,diferencia:-1},
+  'MFWJ1047':{codigo:'MFWJ1047',descripcion:'ABRIGO MWFJ',stock:8,fisico:null,diferencia:null},
+  'CWS00':{codigo:'CWS00',descripcion:'CAMISA',stock:211,fisico:206,diferencia:-5},
+  'CT001':{codigo:'CT001',descripcion:'CAMISA CT',stock:112,fisico:159,diferencia:47},
+  'LZ00':{codigo:'LZ00',descripcion:'CAMISA LZ',stock:276,fisico:260,diferencia:-16},
+  'CAJKT5013':{codigo:'CAJKT5013',descripcion:'CHAMARRA CAJKT',stock:27,fisico:24,diferencia:-3},
+};
+const S={url:'',demo:false,mode:'consulta',product:null,stream:null,det:null,loop:null,camOn:false};
+const go=id=>{document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));document.getElementById(id).classList.add('on');};
+const toast=(msg,type='ok')=>{const el=document.getElementById('toast');el.className='toast '+type;el.textContent=msg;el.style.display='block';clearTimeout(el._t);el._t=setTimeout(()=>el.style.display='none',3000);};
+const spin=v=>document.getElementById('spin').style.display=v?'block':'none';
+const clearP=()=>{document.getElementById('ppanel').innerHTML='';S.product=null;};
+const modeLabel={conteo:'Cantidad física contada',entrada:'Cantidad a ingresar',salida:'Cantidad a retirar'};
+const modeBtn={conteo:'Registrar conteo ↗',entrada:'Registrar entrada ↗',salida:'Registrar salida ↗'};
+const modeColor={conteo:'#ba7517',entrada:'#3b6d11',salida:'#a32d2d'};
+
+function renderP(p){
+  const m=S.mode;
+  const fStr=p.fisico!==null&&p.fisico!==undefined?p.fisico:'—';
+  const dStr=p.diferencia!==null&&p.diferencia!==undefined?(p.diferencia>0?'+':'')+p.diferencia:'—';
+  const dCls=p.diferencia===null||p.diferencia===undefined?'':p.diferencia===0?'ok':p.diferencia>0?'hi':'lo';
+  const actionHtml=m!=='consulta'?`
+    <div class="divbar">
+      <span class="dlabel">${modeLabel[m]}</span>
+      <div class="row">
+        <input type="number" min="0" id="qin" style="max-width:90px;text-align:center;font-size:20px;font-family:monospace" placeholder="0"/>
+        <button id="btnact" style="flex:1;font-size:13px;color:${modeColor[m]};border-color:${modeColor[m]}">${modeBtn[m]}</button>
+      </div>
+      ${m==='conteo'?'<div id="diffprev" class="diffbox">Diferencia: —</div>':''}
+    </div>`:'';
+
+  document.getElementById('ppanel').innerHTML=`
+    <div class="pcard">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div><p class="pcode">${p.codigo}</p><p class="pname">${p.descripcion}</p></div>
+        <button id="btnnew" style="font-size:11px;padding:4px 10px;margin-left:8px;white-space:nowrap">+ nuevo</button>
+      </div>
+      <div class="sgrid">
+        <div class="sc"><p class="sl">STOCK SISTEMA</p><p class="sv">${p.stock}</p></div>
+        <div class="sc"><p class="sl">FÍSICO PREVIO</p><p class="sv" style="font-size:18px">${fStr}</p></div>
+        <div class="sc" style="grid-column:1/-1"><p class="sl">DIFERENCIA PREVIA</p>
+          <span class="diffbox ${dCls}" style="display:inline-block;padding:4px 10px;font-size:15px">${dStr}</span>
+        </div>
+      </div>
+      ${actionHtml}
+    </div>`;
+
+  document.getElementById('btnnew').onclick=()=>{clearP();setTimeout(()=>document.getElementById('bcin').focus(),50);};
+  const qin=document.getElementById('qin');
+  if(qin){
+    qin.focus();
+    if(m==='conteo'){
+      qin.addEventListener('input',()=>{
+        const v=parseInt(qin.value),dp=document.getElementById('diffprev');
+        if(!isNaN(v)){const d=v-S.product.stock;dp.className='diffbox '+(d===0?'ok':d>0?'hi':'lo');dp.textContent='Diferencia: '+(d>0?'+':'')+d+(d===0?' ✓':'');}
+        else{dp.className='diffbox';dp.textContent='Diferencia: —';}
+      });
+    }
+    document.getElementById('btnact').onclick=()=>{const v=parseInt(qin.value);if(isNaN(v)||v<0){toast('Ingresa una cantidad válida','err');return;}doAction(v);};
+  }
+}
+
+async function search(code){
+  const c=code.trim().toUpperCase();if(!c)return;
+  clearP();spin(true);
+  try{
+    let data;
+    if(S.demo){await new Promise(r=>setTimeout(r,300));data=DEMO[c]?{found:true,...DEMO[c]}:{found:false};}
+    else{const r=await fetch(`${S.url}?action=getProduct&codigo=${encodeURIComponent(c)}`);data=await r.json();}
+    if(data.found){S.product=data;renderP(data);}
+    else toast('Producto no encontrado','err');
+  }catch{toast('Error de conexión','err');}
+  spin(false);
+}
+
+async function doAction(qty){
+  const p=S.product,m=S.mode;spin(true);
+  try{
+    let data;
+    if(S.demo){
+      await new Promise(r=>setTimeout(r,280));
+      let ns=p.stock,fi=p.fisico,di=p.diferencia;
+      if(m==='conteo'){fi=qty;di=qty-ns;}
+      else if(m==='entrada'){ns+=qty;}
+      else{ns=Math.max(0,ns-qty);}
+      data={success:true,nuevoStock:ns,fisico:fi,diferencia:di,
+        message:m==='conteo'?`Conteo registrado (${di>=0?'+':''}${di})`:m==='entrada'?`+${qty} ingresados. Stock: ${ns}`:`-${qty} descontados. Stock: ${ns}`};
+    } else {
+      const r=await fetch(S.url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:m,codigo:p.codigo,cantidad:qty})});
+      data=await r.json();
+    }
+    if(data.success){S.product={...p,stock:data.nuevoStock??p.stock,fisico:data.fisico??p.fisico,diferencia:data.diferencia??p.diferencia};renderP(S.product);toast(data.message||'Registrado');}
+    else toast(data.error||'Error','err');
+  }catch{toast('Error de conexión','err');}
+  spin(false);
+}
+
+async function startCam(){
+  if(!('BarcodeDetector' in window)){toast('Escaneo solo disponible en Chrome','err');return;}
+  try{
+    S.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    S.det=new BarcodeDetector({formats:['ean_13','ean_8','code_128','upc_a','code_39','qr_code']});
+    const v=document.getElementById('vid');v.srcObject=S.stream;v.play();
+    document.getElementById('scanrow').style.display='none';document.getElementById('cambox').style.display='block';S.camOn=true;
+    const scan=async()=>{if(!S.camOn)return;try{const c=await S.det.detect(v);if(c.length){stopCam();search(c[0].rawValue);return;}}catch{}S.loop=requestAnimationFrame(scan);};
+    S.loop=requestAnimationFrame(scan);
+  }catch{toast('No se pudo acceder a la cámara','err');}
+}
+function stopCam(){
+  S.camOn=false;if(S.loop)cancelAnimationFrame(S.loop);S.stream?.getTracks().forEach(t=>t.stop());S.stream=null;
+  document.getElementById('scanrow').style.display='flex';document.getElementById('cambox').style.display='none';
+}
+
+document.getElementById('btncon').onclick=()=>{
+  const u=document.getElementById('urlin').value.trim();if(!u){toast('Pega la URL del Apps Script','err');return;}
+  S.url=u;S.demo=false;const b=document.getElementById('badge');b.className='badge badge-live';b.textContent='live';
+  go('s-main');setTimeout(()=>document.getElementById('bcin').focus(),100);
+};
+document.getElementById('btndemo').onclick=()=>{
+  S.demo=true;const b=document.getElementById('badge');b.className='badge badge-demo';b.textContent='demo';
+  go('s-main');setTimeout(()=>document.getElementById('bcin').focus(),100);
+};
+document.getElementById('btncfg2').onclick=()=>{clearP();stopCam();go('s-cfg');};
+document.getElementById('bcin').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.value.trim()){search(e.target.value);e.target.value='';}});
+document.getElementById('btncam').onclick=startCam;
+document.getElementById('btnstopcam').onclick=stopCam;
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));t.classList.add('on');S.mode=t.dataset.m;clearP();});
+if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(e=>console.log('SW:',e));});}
+</script>
+</body>
+</html>
